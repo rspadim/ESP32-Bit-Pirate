@@ -1,0 +1,18 @@
+services:
+  pio:
+    build:
+      context: .
+      target: full
+    working_dir: /work
+    volumes:
+      - ..:/work
+      - pio_home:/pio
+      - pio_build:/work/.pio
+    # Flashing from Linux hosts: uncomment and adjust the device path.
+    # Windows users flash from the host (see README).
+    # devices:
+    #   - /dev/ttyACM0:/dev/ttyACM0
+
+volumes:
+  pio_home:
+  pio_build:
