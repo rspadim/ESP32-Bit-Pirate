@@ -1,51 +1,53 @@
-# Ambiente Docker — ESP32-Bit-Pirate
+# Docker Environment — ESP32-Bit-Pirate
 
-Ambiente de build/test PlatformIO completo e isolado, sem tocar na instalação local.
-Branch dedicada: nada aqui interfere no firmware ou no CI do projeto.
+Complete, isolated PlatformIO build/test environment. Dedicated branch:
+nothing here affects the firmware sources or the project CI.
 
-## O que tem dentro
+## What's inside
 
-- `python:3.12-slim` + build-essential (gcc p/ os native-tests) + git + usbutils
-- PlatformIO Core (atualizado no build da imagem)
-- Target `full` (padrão): plataforma **pioarduino 55.03.37** + toolchains **ESP32-S3 (xtensa)** e **ESP32-C6 (riscv)** + frameworks Arduino já pré-instalados na imagem (~4 GB)
-- Entrypoint semeia o cache `/pio` no volume `pio_home` na primeira execução; builds seguintes não baixam nada
+- `python:3.12-slim` + build-essential (gcc for the native tests) + git + usbutils
+- PlatformIO Core (upgraded during image build)
+- `full` target (default): **pioarduino 55.03.37** platform + **ESP32-S3 (xtensa)** and **ESP32-C6 (riscv)** toolchains + Arduino frameworks pre-baked into the image (~4 GB)
+- The entrypoint seeds the `/pio` cache into the `pio_home` volume on first run; subsequent builds download nothing
 
-## Uso (a partir da raiz do repo)
+## Usage (from the repository root)
 
 PowerShell / bash:
 
 ```bash
 cd docker
-docker compose build            # primeira vez apenas (demora)
+docker compose build            # first time only (takes a while)
 
-# Testes unitários nativos (mesmo gate do CI)
+# Native unit tests (same gate as the project CI)
 docker compose run --rm pio pio test -e native-tests
 
-# Build do firmware para uma board específica
+# Build firmware for a specific board
 docker compose run --rm pio pio run -e s3-devkit
 docker compose run --rm pio pio run -e cardputer
 
-# Shell interativo no ambiente
+# Interactive shell inside the environment
 docker compose run --rm pio bash
 ```
 
-## Flash do dispositivo
+## Flashing the device
 
-O container é para **build/test**. Para gravar:
+The container is meant for **build/test**. To flash:
 
-- **Windows/macOS**: rode `pio run -e <env> -t upload` no host (PlatformIO instalado) apontando para a porta COM/USB.
-- **Linux**: descomente o bloco `devices:` no `docker-compose.yml`, ajuste o caminho (`/dev/ttyACM0`, `/dev/ttyUSB0`) e use o próprio container. Adicione seu usuário ao grupo `dialout` se necessário.
+- **Windows/macOS**: run `pio run -e <env> -t upload` on the host (PlatformIO installed) pointing to your COM/USB port.
+- **Linux**: uncomment the `devices:` block in `docker-compose.yml`, adjust the path (`/dev/ttyACM0`, `/dev/ttyUSB0`) and flash from inside the container. Add your user to the `dialout` group if needed.
 
 ## Cache
 
-| Volume      | Conteúdo                                  |
-|-------------|-------------------------------------------|
-| `pio_home`  | toolchains, frameworks, cache de downloads |
-| `pio_build` | objetos incrementais do projeto (`.pio/`)  |
+| Volume      | Content                                       |
+|-------------|-----------------------------------------------|
+| `pio_home`  | toolchains, frameworks, download cache         |
+| `pio_build` | incremental build objects (`.pio/`)            |
 
-Para resetar tudo: `docker compose down -v`.
+To wipe everything: `docker compose down -v`.
 
-## Notas
+## Notes
 
-- Imagem `full` ≈ 4 GB; se preferir a enxuta (baixa pacotes no primeiro uso), troque `target: full` por `target: base` no `docker-compose.yml`.
-- Não coloque tokens/chaves na imagem nem no compose. Credenciais de rede Wi-Fi ficam apenas no seu `platformio.ini` local/secrets, nunca versionadas.
+- The `full` image is ~4 GB; if you prefer the slim one (packages download on
+  first use), change `target: full` to `target: base` in `docker-compose.yml`.
+- Do not put tokens or secrets in the image or in compose files. Wi-Fi
+  credentials belong in your local `platformio.ini`/secrets only, never committed.
