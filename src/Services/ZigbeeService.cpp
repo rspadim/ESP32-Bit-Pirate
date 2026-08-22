@@ -18,10 +18,11 @@ bool ZigbeeService::ensureStarted_() {
     if (started_) {
         return true;
     }
-    Zigbee.setPrimaryChannel(channel_);
+    // Single-channel mask for the configured primary channel (11..26)
+    Zigbee.setPrimaryChannelMask(1UL << channel_);
     const zigbee_role_t target =
         (role_ == ZigbeeRoleEnum::Coordinator) ? ZIGBEE_COORDINATOR : ZIGBEE_ROUTER;
-    if (!Zigbee.beginRole(target)) {
+    if (!Zigbee.begin(target)) {
         return false;
     }
     started_ = true;
@@ -70,7 +71,8 @@ bool ZigbeeService::permitJoining(uint8_t seconds) {
     if (!started_) {
         return false;
     }
-    return esp_zb_bdb_open_network(seconds) == ESP_OK;
+    Zigbee.openNetwork(seconds);
+    return true;
 #else
     (void)seconds;
     return false;
