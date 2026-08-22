@@ -46,6 +46,7 @@
 #include "../src/Controllers/LoRaController.cpp"
 #include "../src/Controllers/InfraredController.cpp"
 #include "../src/Controllers/FmController.cpp"
+#include "../src/Controllers/ZigbeeController.cpp"
 #include "../src/Controllers/CellController.cpp"
 #include "../src/Controllers/BluetoothController.cpp"
 #include "../src/Controllers/WifiController.cpp"
@@ -74,6 +75,7 @@
 #include "Enums/test_LedChipsetEnum.cpp"
 #include "Enums/test_SubGhzProtocolEnum.cpp"
 #include "Enums/test_InfraredProtocolEnum.cpp"
+#include "Enums/test_ZigbeeRoleEnum.cpp"
 #include "Analyzers/test_BinaryAnalyzer.cpp"
 #include "Analyzers/test_PinAnalyzer.cpp"
 #include "Analyzers/test_SubGhzAnalyzer.cpp"
@@ -102,6 +104,7 @@
 #include "Controllers/test_LoRaController.cpp"
 #include "Controllers/test_InfraredController.cpp"
 #include "Controllers/test_FmController.cpp"
+#include "Controllers/test_ZigbeeController.cpp"
 #include "Controllers/test_CellController.cpp"
 #include "Controllers/test_BluetoothController.cpp"
 #include "Controllers/test_WifiController.cpp"
@@ -137,6 +140,7 @@ int main(int, char**) {
     runLedChipsetEnumTests();
     runSubGhzProtocolEnumTests();
     runInfraredProtocolEnumTests();
+    runZigbeeRoleEnumTests();
     runBinaryAnalyzerTests();
     runPinAnalyzerTests();
     runSubGhzAnalyzerTests();
@@ -165,6 +169,7 @@ int main(int, char**) {
     runLoRaControllerTests();
     runInfraredControllerTests();
     runFmControllerTests();
+    runZigbeeControllerTests();
     runCellControllerTests();
     runBluetoothControllerTests();
     runWifiControllerTests();

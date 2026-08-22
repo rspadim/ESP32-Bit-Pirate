@@ -31,6 +31,7 @@ enum class ModeEnum {
     CELL,
     LORA,
     EXPANDER,
+    Zigbee,
     COUNT
 };
 
@@ -68,6 +69,7 @@ public:
         {ModeEnum::CELL,      "CELL"},
         {ModeEnum::LORA,      "LORA"},
         {ModeEnum::EXPANDER,  "EXPANDER"},
+        {ModeEnum::Zigbee,    "ZIGBEE"},
     };
 
     inline static constexpr size_t modeEntriesCount = sizeof(modeEntries) / sizeof(modeEntries[0]);

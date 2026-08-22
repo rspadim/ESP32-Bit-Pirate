@@ -45,6 +45,7 @@ DependencyProvider::DependencyProvider(ITerminalView &terminalView, IDeviceView 
       fmService(),
       loRaService(),
       meshtasticService(),
+      zigbeeService(),
 
       // Transformers
       commandTransformer(),
@@ -126,7 +127,9 @@ DependencyProvider::DependencyProvider(ITerminalView &terminalView, IDeviceView 
                      argTransformer, loRaTransformer,
                      commandTransformer, userInputManager, helpShell,
                      meshtasticShell),
-      expanderController(terminalView, terminalInput, utilityService, uartService, argTransformer, userInputManager, helpShell)
+      expanderController(terminalView, terminalInput, utilityService, uartService, argTransformer, userInputManager, helpShell),
+      zigbeeController(terminalView, terminalInput, deviceView, utilityService, zigbeeService,
+                       argTransformer, userInputManager, helpShell)
 {
 }
 
@@ -171,6 +174,7 @@ CellService &DependencyProvider::getCellService() { return cellService; }
 FmService &DependencyProvider::getFmService() { return fmService; }
 LoRaService &DependencyProvider::getLoRaService() { return loRaService; }
 MeshtasticService &DependencyProvider::getMeshtasticService() { return meshtasticService; }
+ZigbeeService &DependencyProvider::getZigbeeService() { return zigbeeService; }
 
 // Controllers
 UartController &DependencyProvider::getUartController() { return uartController; }
@@ -198,6 +202,7 @@ CellController &DependencyProvider::getCellController() { return cellController;
 FmController &DependencyProvider::getFmController() { return fmController; }
 LoRaController &DependencyProvider::getLoRaController() { return loRaController; }
 ExpanderController &DependencyProvider::getExpanderController() { return expanderController; }
+ZigbeeController &DependencyProvider::getZigbeeController() { return zigbeeController; }
 
 // Transformers
 TerminalCommandTransformer &DependencyProvider::getCommandTransformer() { return commandTransformer; }

@@ -48,6 +48,7 @@ and injecting shared instances of core components
 #include "Services/FmService.h"
 #include "Services/LoRaService.h"
 #include "Services/MeshtasticService.h"
+#include "Services/ZigbeeService.h"
 #include "Controllers/UartController.h"
 #include "Controllers/I2cController.h"
 #include "Controllers/OneWireController.h"
@@ -74,6 +75,7 @@ and injecting shared instances of core components
 #include "Controllers/FmController.h"
 #include "Controllers/ExpanderController.h"
 #include "Controllers/LoRaController.h"
+#include "Controllers/ZigbeeController.h"
 #include "Transformers/TerminalCommandTransformer.h"
 #include "Transformers/InstructionTransformer.h"
 #include "Transformers/ArgTransformer.h"
@@ -167,6 +169,7 @@ public:
     FmService &getFmService();
     LoRaService &getLoRaService();
     MeshtasticService &getMeshtasticService();
+    ZigbeeService &getZigbeeService();
 
     // Controllers
     UartController &getUartController();
@@ -194,6 +197,7 @@ public:
     FmController &getFmController();
     LoRaController &getLoRaController();
     ExpanderController &getExpanderController();
+    ZigbeeController &getZigbeeController();
 
     // Transformers
     TerminalCommandTransformer &getCommandTransformer();
@@ -297,6 +301,7 @@ private:
     FmService fmService;
     LoRaService loRaService;
     MeshtasticService meshtasticService;
+    ZigbeeService zigbeeService;
 
     // Controllers
     UartController uartController;
@@ -324,6 +329,7 @@ private:
     FmController fmController;
     LoRaController loRaController;
     ExpanderController expanderController;
+    ZigbeeController zigbeeController;
 
     // Transformers
     TerminalCommandTransformer commandTransformer;

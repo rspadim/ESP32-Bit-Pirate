@@ -1,0 +1,103 @@
+#include "Services/ZigbeeService.h"
+
+#if CONFIG_ZB_ENABLED
+#include "Zigbee.h"
+#include "esp_zigbee_core.h"
+#endif
+
+bool ZigbeeService::isSupported() const {
+#if CONFIG_ZB_ENABLED
+    return true;
+#else
+    return false;
+#endif
+}
+
+#if CONFIG_ZB_ENABLED
+bool ZigbeeService::ensureStarted_() {
+    if (started_) {
+        return true;
+    }
+    Zigbee.setPrimaryChannel(channel_);
+    const zigbee_role_t target =
+        (role_ == ZigbeeRoleEnum::Coordinator) ? ZIGBEE_COORDINATOR : ZIGBEE_ROUTER;
+    if (!Zigbee.beginRole(target)) {
+        return false;
+    }
+    started_ = true;
+    return true;
+}
+#endif
+
+bool ZigbeeService::setChannel(uint8_t channel) {
+    if (!ZigbeeRoleEnumMapper::isValidChannel(channel)) {
+        return false;
+    }
+    channel_ = channel;
+    return true;
+}
+
+bool ZigbeeService::start(ZigbeeRoleEnum role, uint8_t channel) {
+    if (!ZigbeeRoleEnumMapper::isValidChannel(channel)) {
+        return false;
+    }
+#if CONFIG_ZB_ENABLED
+    if (started_ && (role != role_ || channel != channel_)) {
+        // Role/channel changes require a stack restart
+        stop();
+    }
+    role_ = role;
+    channel_ = channel;
+    return ensureStarted_();
+#else
+    (void)role;
+    (void)channel;
+    return false;
+#endif
+}
+
+void ZigbeeService::stop() {
+#if CONFIG_ZB_ENABLED
+    if (started_) {
+        Zigbee.stop();
+        started_ = false;
+    }
+#endif
+}
+
+bool ZigbeeService::permitJoining(uint8_t seconds) {
+#if CONFIG_ZB_ENABLED
+    if (!started_) {
+        return false;
+    }
+    return esp_zb_bdb_open_network(seconds) == ESP_OK;
+#else
+    (void)seconds;
+    return false;
+#endif
+}
+
+bool ZigbeeService::factoryReset() {
+#if CONFIG_ZB_ENABLED
+    stop();
+    Zigbee.factoryReset();
+    return true;
+#else
+    return false;
+#endif
+}
+
+ZigbeeNetworkStatus ZigbeeService::getStatus() {
+    ZigbeeNetworkStatus status;
+    status.supported = isSupported();
+    status.started = started_;
+    status.role = role_;
+    status.channel = channel_;
+#if CONFIG_ZB_ENABLED
+    status.connected = started_ ? Zigbee.connected() : false;
+    if (status.connected) {
+        status.panId = static_cast<uint16_t>(esp_zb_get_pan_id());
+    }
+#endif
+    return status;
+}

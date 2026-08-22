@@ -1,0 +1,63 @@
+#pragma once
+#include <string>
+#include "Models/TerminalCommand.h"
+#include "Interfaces/ITerminalView.h"
+#include "Interfaces/IInput.h"
+#include "Interfaces/IDeviceView.h"
+#include "Interfaces/IUtilityService.h"
+#include "Interfaces/IZigbeeService.h"
+#include "Enums/ZigbeeRoleEnum.h"
+#include "Transformers/ArgTransformer.h"
+#include "Managers/UserInputManager.h"
+#include "Shells/HelpShell.h"
+#include "States/GlobalState.h"
+
+class ZigbeeController {
+public:
+    ZigbeeController(
+        ITerminalView& terminalView,
+        IInput& terminalInput,
+        IDeviceView& deviceView,
+        IUtilityService& utilityService,
+        IZigbeeService& zigbeeService,
+        ArgTransformer& argTransformer,
+        UserInputManager& userInputManager,
+        HelpShell& helpShell
+    );
+
+    // Entry point for zigbee command
+    void handleCommand(const TerminalCommand& cmd);
+
+    void ensureConfigured();
+    void ensureReleased();
+
+private:
+    void handleStart(const TerminalCommand& cmd);
+    void handleStop();
+    void handleStatus();
+    void handleChannel(const TerminalCommand& cmd);
+    void handlePermit(const TerminalCommand& cmd);
+    void handleReset();
+    void handleConfig();
+    void handleHelp();
+
+    bool parseRole(const std::string& raw, ZigbeeRoleEnum& out) const;
+    void printStatusLine();
+
+    // Runs ensureConfigured() and reports whether the chip can do Zigbee.
+    // When false, the radio commands must not reach the service.
+    bool ensureReadyForRadio_();
+
+private:
+    ITerminalView& terminalView;
+    IInput& terminalInput;
+    IDeviceView& deviceView;
+    IUtilityService& utilityService;
+    IZigbeeService& zigbeeService;
+    ArgTransformer& argTransformer;
+    UserInputManager& userInputManager;
+    HelpShell& helpShell;
+    GlobalState& state = GlobalState::getInstance();
+
+    bool configured = false;
+};

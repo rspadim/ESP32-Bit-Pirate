@@ -185,6 +185,9 @@ void ActionDispatcher::dispatchCommand(const TerminalCommand& cmd) {
         case ModeEnum::EXPANDER:
             provider.getExpanderController().handleCommand(cmd);
             break;
+        case ModeEnum::Zigbee:
+            provider.getZigbeeController().handleCommand(cmd);
+            break;
     }
 
    // Handled in specific mode, we need to rerender the pinout view
@@ -371,6 +374,9 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
             state.setCurrentMode(ModeEnum::HIZ); // return to HIZ after the uart bridge
             newMode = ModeEnum::HIZ; // to display hiz just after
             break;
+        case ModeEnum::Zigbee:
+            provider.getZigbeeController().ensureConfigured();
+            break;
         default:
             break;
     }
@@ -412,6 +418,9 @@ void ActionDispatcher::releaseMode(ModeEnum currentMode, ModeEnum newMode) {
             break;
         case ModeEnum::LORA:
             provider.getLoRaController().ensureReleased();
+            break;
+        case ModeEnum::Zigbee:
+            provider.getZigbeeController().ensureReleased();
             break;
 
         // For now, no realy heavy resources in other modes 
