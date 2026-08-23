@@ -1,19 +1,19 @@
 #include "Services/ZigbeeService.h"
 
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
 #include "Zigbee.h"
 #include "esp_zigbee_core.h"
 #endif
 
 bool ZigbeeService::isSupported() const {
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     return true;
 #else
     return false;
 #endif
 }
 
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
 bool ZigbeeService::ensureStarted_() {
     if (started_) {
         return true;
@@ -42,7 +42,7 @@ bool ZigbeeService::start(ZigbeeRoleEnum role, uint8_t channel) {
     if (!ZigbeeRoleEnumMapper::isValidChannel(channel)) {
         return false;
     }
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     if (started_ && (role != role_ || channel != channel_)) {
         // Role/channel changes require a stack restart
         stop();
@@ -58,7 +58,7 @@ bool ZigbeeService::start(ZigbeeRoleEnum role, uint8_t channel) {
 }
 
 void ZigbeeService::stop() {
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     if (started_) {
         Zigbee.stop();
         started_ = false;
@@ -67,7 +67,7 @@ void ZigbeeService::stop() {
 }
 
 bool ZigbeeService::permitJoining(uint8_t seconds) {
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     if (!started_) {
         return false;
     }
@@ -80,7 +80,7 @@ bool ZigbeeService::permitJoining(uint8_t seconds) {
 }
 
 bool ZigbeeService::factoryReset() {
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     stop();
     Zigbee.factoryReset();
     return true;
@@ -95,7 +95,7 @@ ZigbeeNetworkStatus ZigbeeService::getStatus() {
     status.started = started_;
     status.role = role_;
     status.channel = channel_;
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     status.connected = started_ ? Zigbee.connected() : false;
     if (status.connected) {
         status.panId = static_cast<uint16_t>(esp_zb_get_pan_id());

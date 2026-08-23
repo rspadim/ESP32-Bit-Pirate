@@ -13,7 +13,7 @@ public:
     bool isSupported() const override;
 
 private:
-#if CONFIG_ZB_ENABLED
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     bool ensureStarted_();
 #endif
 
