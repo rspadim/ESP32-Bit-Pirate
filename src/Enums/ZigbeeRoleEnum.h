@@ -5,6 +5,7 @@
 enum class ZigbeeRoleEnum {
     Coordinator,
     Router,
+    EndDevice,
 };
 
 class ZigbeeRoleEnumMapper {
@@ -13,6 +14,7 @@ public:
         switch (role) {
             case ZigbeeRoleEnum::Coordinator: return "COORDINATOR";
             case ZigbeeRoleEnum::Router:      return "ROUTER";
+            case ZigbeeRoleEnum::EndDevice:   return "ENDDEVICE";
         }
         return "UNKNOWN";
     }
@@ -24,6 +26,10 @@ public:
         }
         if (name == "router" || name == "zr" || name == "r") {
             out = ZigbeeRoleEnum::Router;
+            return true;
+        }
+        if (name == "ed" || name == "enddevice" || name == "zed") {
+            out = ZigbeeRoleEnum::EndDevice;
             return true;
         }
         return false;

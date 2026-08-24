@@ -37,11 +37,16 @@ private:
     void handleStatus();
     void handleChannel(const TerminalCommand& cmd);
     void handlePermit(const TerminalCommand& cmd);
+    void handleDevice(const TerminalCommand& cmd);
+    void handleOnOff(const TerminalCommand& cmd);
+    void handleDevices();
+    void handleScan(const TerminalCommand& cmd);
     void handleReset();
     void handleConfig();
     void handleHelp();
 
     bool parseRole(const std::string& raw, ZigbeeRoleEnum& out) const;
+    std::string endpointToString(ZigbeeEndpointEnum endpoint) const;
     void printStatusLine();
 
     // Runs ensureConfigured() and reports whether the chip can do Zigbee.
