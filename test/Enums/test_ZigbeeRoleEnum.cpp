@@ -24,6 +24,18 @@ void test_from_string_accepts_router_aliases() {
     TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeRoleEnum::Router), static_cast<int>(role));
 }
 
+void test_from_string_accepts_end_device_aliases() {
+    ZigbeeRoleEnum role = ZigbeeRoleEnum::Coordinator;
+    TEST_ASSERT_TRUE(ZigbeeRoleEnumMapper::fromString("ed", role));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeRoleEnum::EndDevice), static_cast<int>(role));
+    role = ZigbeeRoleEnum::Coordinator;
+    TEST_ASSERT_TRUE(ZigbeeRoleEnumMapper::fromString("enddevice", role));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeRoleEnum::EndDevice), static_cast<int>(role));
+    role = ZigbeeRoleEnum::Coordinator;
+    TEST_ASSERT_TRUE(ZigbeeRoleEnumMapper::fromString("zed", role));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeRoleEnum::EndDevice), static_cast<int>(role));
+}
+
 void test_from_string_is_case_sensitive_and_rejects_unknown() {
     ZigbeeRoleEnum role = ZigbeeRoleEnum::Coordinator;
     TEST_ASSERT_FALSE(ZigbeeRoleEnumMapper::fromString("COORDINATOR", role));
@@ -38,6 +50,8 @@ void test_to_string_reports_uppercase_roles() {
                              ZigbeeRoleEnumMapper::toString(ZigbeeRoleEnum::Coordinator).c_str());
     TEST_ASSERT_EQUAL_STRING("ROUTER",
                              ZigbeeRoleEnumMapper::toString(ZigbeeRoleEnum::Router).c_str());
+    TEST_ASSERT_EQUAL_STRING("ENDDEVICE",
+                             ZigbeeRoleEnumMapper::toString(ZigbeeRoleEnum::EndDevice).c_str());
 }
 
 void test_is_valid_channel_accepts_11_to_26_only() {
@@ -54,6 +68,7 @@ void runZigbeeRoleEnumTests() {
     using namespace zigbee_role_enum_tests;
     RUN_TEST(test_from_string_accepts_coordinator_aliases);
     RUN_TEST(test_from_string_accepts_router_aliases);
+    RUN_TEST(test_from_string_accepts_end_device_aliases);
     RUN_TEST(test_from_string_is_case_sensitive_and_rejects_unknown);
     RUN_TEST(test_to_string_reports_uppercase_roles);
     RUN_TEST(test_is_valid_channel_accepts_11_to_26_only);

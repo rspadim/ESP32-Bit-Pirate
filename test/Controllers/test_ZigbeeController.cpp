@@ -83,11 +83,11 @@ void test_start_accepts_short_aliases() {
 void test_start_with_invalid_role_reports_error_without_touching_service() {
     ZigbeeControllerFixture fixture;
 
-    fixture.controller.handleCommand(TerminalCommand("start", "enddevice"));
+    fixture.controller.handleCommand(TerminalCommand("start", "bridge"));
 
     TEST_ASSERT_EQUAL_UINT32(0, fixture.service.startCalls);
     TEST_ASSERT_EQUAL_UINT32(0, fixture.service.permitCalls);
-    TEST_ASSERT_TRUE(fixture.view.contains("Unknown role. Usage: start [coordinator|router]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("Unknown role. Usage: start [coordinator|router|enddevice]"));
 }
 
 void test_status_prints_zigbee_status_line() {
@@ -247,7 +247,7 @@ void test_unknown_command_displays_help() {
     fixture.controller.handleCommand(TerminalCommand("wat"));
 
     TEST_ASSERT_TRUE(fixture.view.contains("Zigbee commands:"));
-    TEST_ASSERT_TRUE(fixture.view.contains("start [coordinator|router]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("start [coordinator|router|enddevice]"));
 }
 
 void test_start_failure_reports_stack_error() {
@@ -271,6 +271,150 @@ void test_channel_change_while_started_hints_restart_needed() {
     TEST_ASSERT_TRUE(fixture.view.contains("Channel applies after 'stop' + 'start'."));
 }
 
+void test_start_end_device_role_is_forwarded_to_service() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("start", "ed"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.startCalls);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeRoleEnum::EndDevice),
+                          static_cast<int>(fixture.service.startRoles[0]));
+    TEST_ASSERT_TRUE(fixture.view.contains("Starting Zigbee as ENDDEVICE"));
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.permitCalls);
+}
+
+void test_device_light_propagates_endpoint_and_confirms() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("device", "light"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.setEndpointCalls);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ZigbeeEndpointEnum::Light),
+                          static_cast<int>(fixture.service.endpointsSet[0]));
+    TEST_ASSERT_TRUE(fixture.view.contains("Tool will act as On/Off Light after 'start'."));
+}
+
+void test_device_invalid_shows_usage_without_touching_service() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("device", "bulb"));
+
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.setEndpointCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Usage: device <none|light|switch>"));
+}
+
+void test_on_off_toggle_always_delegate_to_service() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("on"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendOnCalls);
+    TEST_ASSERT_TRUE(fixture.service.onStates[0]);
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("off"));
+    TEST_ASSERT_EQUAL_UINT32(2, fixture.service.sendOnCalls);
+    TEST_ASSERT_FALSE(fixture.service.onStates[1]);
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("toggle"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.toggleCalls);
+}
+
+void test_on_failure_reports_send_error_when_service_fails() {
+    ZigbeeControllerFixture fixture;
+    fixture.service.sendResult = false;
+
+    fixture.controller.handleCommand(TerminalCommand("on"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendOnCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Failed to send command"));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("toggle"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.toggleCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Failed to send command"));
+}
+
+void test_devices_with_empty_list_reports_no_devices_bound() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("devices"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.getBoundListCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("No devices bound"));
+}
+
+void test_devices_prints_each_bound_address() {
+    ZigbeeControllerFixture fixture;
+    fixture.service.boundList = {"1A2B", "3C4D"};
+
+    fixture.controller.handleCommand(TerminalCommand("devices"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.getBoundListCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("1A2B"));
+    TEST_ASSERT_TRUE(fixture.view.contains("3C4D"));
+    TEST_ASSERT_FALSE(fixture.view.contains("No devices bound"));
+}
+
+void test_scan_polls_status_then_prints_table_with_pan_and_channel() {
+    ZigbeeControllerFixture fixture;
+    fixture.service.scanStatusQueue = {-1, -1, 3};
+
+    ZigbeeNetworkInfo first;
+    first.panId = 0x1A2B;
+    first.channel = 15;
+    ZigbeeNetworkInfo second;
+    second.panId = 0x3C4D;
+    second.channel = 20;
+    fixture.service.scanResults = {first, second};
+
+    fixture.controller.handleCommand(TerminalCommand("scan", "3"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.startScanCalls);
+    TEST_ASSERT_EQUAL_UINT8(3, fixture.service.startScanDurations[0]);
+    TEST_ASSERT_EQUAL_UINT32(3, fixture.service.getScanStatusCalls);
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.takeScanResultsCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("PAN"));
+    TEST_ASSERT_TRUE(fixture.view.contains("CH"));
+    TEST_ASSERT_TRUE(fixture.view.contains("1A2B"));
+    TEST_ASSERT_TRUE(fixture.view.contains("3C4D"));
+    TEST_ASSERT_TRUE(fixture.view.contains("15"));
+    TEST_ASSERT_TRUE(fixture.view.contains("20"));
+}
+
+void test_scan_without_duration_defaults_to_2_seconds() {
+    ZigbeeControllerFixture fixture;
+    fixture.service.scanStatusQueue = {0};
+
+    fixture.controller.handleCommand(TerminalCommand("scan"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.startScanCalls);
+    TEST_ASSERT_EQUAL_UINT8(2, fixture.service.startScanDurations[0]);
+}
+
+void test_scan_with_invalid_duration_shows_usage_without_starting() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("scan", "0"));
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.startScanCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid scan duration. Usage: scan [1-4]"));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("scan", "5"));
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.startScanCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid scan duration. Usage: scan [1-4]"));
+}
+
+void test_help_mentions_new_endpoint_scan_and_switch_commands() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("help"));
+
+    TEST_ASSERT_TRUE(fixture.view.contains("Zigbee commands:"));
+    TEST_ASSERT_TRUE(fixture.view.contains("device <none|light|switch>"));
+    TEST_ASSERT_TRUE(fixture.view.contains("scan [1-4]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("on | off | toggle"));
+}
+
 }  // namespace zigbee_controller_tests
 
 void runZigbeeControllerTests() {
@@ -278,6 +422,7 @@ void runZigbeeControllerTests() {
     RUN_TEST(test_start_without_role_defaults_to_coordinator_and_opens_network);
     RUN_TEST(test_start_router_starts_stack_in_router_role);
     RUN_TEST(test_start_accepts_short_aliases);
+    RUN_TEST(test_start_end_device_role_is_forwarded_to_service);
     RUN_TEST(test_start_with_invalid_role_reports_error_without_touching_service);
     RUN_TEST(test_status_prints_zigbee_status_line);
     RUN_TEST(test_channel_within_range_is_forwarded_to_service);
@@ -295,4 +440,14 @@ void runZigbeeControllerTests() {
     RUN_TEST(test_unknown_command_displays_help);
     RUN_TEST(test_start_failure_reports_stack_error);
     RUN_TEST(test_channel_change_while_started_hints_restart_needed);
+    RUN_TEST(test_device_light_propagates_endpoint_and_confirms);
+    RUN_TEST(test_device_invalid_shows_usage_without_touching_service);
+    RUN_TEST(test_on_off_toggle_always_delegate_to_service);
+    RUN_TEST(test_on_failure_reports_send_error_when_service_fails);
+    RUN_TEST(test_devices_with_empty_list_reports_no_devices_bound);
+    RUN_TEST(test_devices_prints_each_bound_address);
+    RUN_TEST(test_scan_polls_status_then_prints_table_with_pan_and_channel);
+    RUN_TEST(test_scan_without_duration_defaults_to_2_seconds);
+    RUN_TEST(test_scan_with_invalid_duration_shows_usage_without_starting);
+    RUN_TEST(test_help_mentions_new_endpoint_scan_and_switch_commands);
 }
