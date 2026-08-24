@@ -196,3 +196,36 @@ See [images, logo, presentations, photo, video, illustrations](https://github.co
 > - Avoid any unauthorized RF transmissions (e.g., sub-GHz) that could violate local regulations or disrupt networks and communications.
 > - The authors are not responsible for any misuse of this software or hardware, including legal consequences resulting from unauthorized access or signal emission.
 > - Always stay within the bounds of your country’s laws and responsible disclosure policies.
+
+## ESP32-C6 Zigbee support
+
+Two dedicated firmwares are available for boards with an **IEEE 802.15.4 radio** (**ESP32-C6**, C6-based variants):
+
+| Environment      | Zigbee roles                  |
+|------------------|-------------------------------|
+| `c6-devkit`      | Coordinator + Router          |
+| `c6-devkit-ed`   | End Device                    |
+
+- These environments **require a chip with an 802.15.4 radio** (ESP32-C6/H2/C5). Boards based on the **ESP32-S3 do not have this radio**: selecting ZIGBEE mode there simply informs you about it.
+- Each environment applies its own partition table (`partitions/app4M_spiffs_zigbee_8MB.csv`) automatically — **flash the complete firmware again when switching between environments**.
+
+ZIGBEE mode commands:
+
+| Command                          | Description                                        |
+|----------------------------------|----------------------------------------------------|
+| `start [coordinator\|router\|ed]` | Start the network in the given role                |
+| `stop`                           | Stop the Zigbee stack                              |
+| `status`                         | Show current role, channel and network state       |
+| `channel 11-26`                  | Set the 802.15.4 channel before starting           |
+| `permit [seconds]`               | Allow new devices to join for N seconds            |
+| `device none\|light\|switch`     | Emulate a light bulb or a switch endpoint          |
+| `on` / `off` / `toggle`          | Control the paired lights (Switch device)          |
+| `devices`                        | List devices known by the coordinator              |
+| `scan [1-4]`                     | Scan channels for active Zigbee networks           |
+| `reset`                          | Factory-reset the Zigbee network state             |
+| `config`                         | Show the stored Zigbee configuration               |
+| `help`                           | List all ZIGBEE mode commands                      |
+
+> ⚠️ **Coexistence note**: On the ESP32-C6, Wi-Fi and Zigbee share the same radio via time division. Running Wi-Fi attacks (deauth, beacon spam) will bring down your Zigbee network — use one mode at a time.
+
+> 💡 As a **Light** device, hubs can control this tool; as a **Switch**, the tool controls paired lights with `on`/`off`/`toggle`.
