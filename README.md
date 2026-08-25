@@ -201,10 +201,10 @@ See [images, logo, presentations, photo, video, illustrations](https://github.co
 
 Two dedicated firmwares are available for boards with an **IEEE 802.15.4 radio** (**ESP32-C6**, C6-based variants):
 
-| Environment      | Zigbee roles                  |
-|------------------|-------------------------------|
-| `c6-devkit`      | Coordinator + Router          |
-| `c6-devkit-ed`   | End Device                    |
+| Environment      | Zigbee roles                  | Typical use                          |
+|------------------|-------------------------------|--------------------------------------|
+| `c6-devkit`      | Coordinator + Router          | Controller: scan networks, control paired lights |
+| `c6-devkit-ed`   | End Device                    | Device emulator: lights, sensors, outlets |
 
 - These environments **require a chip with an 802.15.4 radio** (ESP32-C6/H2/C5). Boards based on the **ESP32-S3 do not have this radio**: selecting ZIGBEE mode there simply informs you about it.
 - Each environment applies its own partition table (`partitions/app4M_spiffs_zigbee_8MB.csv`) automatically — **flash the complete firmware again when switching between environments**.
@@ -218,14 +218,44 @@ ZIGBEE mode commands:
 | `status`                         | Show current role, channel and network state       |
 | `channel 11-26`                  | Set the 802.15.4 channel before starting           |
 | `permit [seconds]`               | Allow new devices to join for N seconds            |
-| `device none\|light\|switch`     | Emulate a light bulb or a switch endpoint          |
-| `on` / `off` / `toggle`          | Control the paired lights (Switch device)          |
+| `device <type>`                  | Emulate a device endpoint (see types below)        |
+| `on` / `off` / `toggle [group]`  | Control paired lights, or a group address          |
+| `dim <0-255 \| 0-100%> [group]`  | Set brightness of paired lights                    |
+| `color rgb <r g b>` / `color hsv <h s v> [group]` | Set color of paired lights        |
+| `settemp <celsius>`              | Inject a fake temperature reading (tempsensor)     |
+| `sethum <percent>`               | Inject a fake humidity reading (tempsensor)        |
+| `setocc <0\|1>`                  | Inject a fake occupancy state (occupancy)          |
+| `report`                         | Report current sensor readings immediately         |
+| `events`                         | Show events received from the network since last call |
 | `devices`                        | List devices known by the coordinator              |
 | `scan [1-4]`                     | Scan channels for active Zigbee networks           |
 | `reset`                          | Factory-reset the Zigbee network state             |
 | `config`                         | Show the stored Zigbee configuration               |
 | `help`                           | List all ZIGBEE mode commands                      |
 
+Emulated device types (`device <type>`):
+
+| Type             | Endpoint exposed                                     |
+|------------------|------------------------------------------------------|
+| `light`          | On/Off Light                                         |
+| `dimlight`       | Dimmable Light (brightness)                          |
+| `colorlight`     | Color Dimmable Light (hue/sat, XY and color temperature) |
+| `switch`         | On/Off Switch with dimmer/color control of paired lights |
+| `tempsensor`     | Temperature + Humidity sensor with injectable readings |
+| `occupancy`      | Occupancy sensor with injectable state               |
+| `fan`            | Fan Control (hub sets the fan mode)                  |
+| `outlet`         | On/Off Power Outlet                                  |
+| `rangeextender`  | Range Extender identity for the router role          |
+| `none`           | No endpoint                                          |
+
+Notes:
+
+- As a **Light** device, hubs can control this tool; received commands appear under `events`. As a **Switch**, the tool controls paired lights with `on`/`off`/`toggle`/`dim`/`color`.
+- Groups: pass a group address to `on`/`off`/`toggle`/`dim`/`color` (e.g. `on 0x1234`) to command every member at once. Scenes are handled natively by the stack when hubs store/recall them.
+- Sensor readings are fake by design: set values with `settemp`/`sethum`/`setocc`, then push them with `report`. Temperature sensors report automatically every ~30 s.
+- Sending color temperature from the Switch side is not supported by the current Arduino core (3.3.7); RGB covers color control. Received temperature events display both mireds and Kelvin.
+- Thermostat emulation is not available in core 3.3.7 (its class is controller-side only).
+
 > ⚠️ **Coexistence note**: On the ESP32-C6, Wi-Fi and Zigbee share the same radio via time division. Running Wi-Fi attacks (deauth, beacon spam) will bring down your Zigbee network — use one mode at a time.
 
-> 💡 As a **Light** device, hubs can control this tool; as a **Switch**, the tool controls paired lights with `on`/`off`/`toggle`.
+> 💡 Recon tip: `scan` shows whether nearby networks have joining open (`JOIN yes`). A hub that left pairing enabled lets this tool join as router/end device and interact with that network's devices.

@@ -300,7 +300,7 @@ void test_device_invalid_shows_usage_without_touching_service() {
     fixture.controller.handleCommand(TerminalCommand("device", "bulb"));
 
     TEST_ASSERT_EQUAL_UINT32(0, fixture.service.setEndpointCalls);
-    TEST_ASSERT_TRUE(fixture.view.contains("Usage: device <none|light|switch>"));
+    TEST_ASSERT_TRUE(fixture.view.contains("Usage: device <none|light|dimlight|colorlight|switch|"));
 }
 
 void test_on_off_toggle_always_delegate_to_service() {
@@ -410,9 +410,225 @@ void test_help_mentions_new_endpoint_scan_and_switch_commands() {
     fixture.controller.handleCommand(TerminalCommand("help"));
 
     TEST_ASSERT_TRUE(fixture.view.contains("Zigbee commands:"));
-    TEST_ASSERT_TRUE(fixture.view.contains("device <none|light|switch>"));
+    TEST_ASSERT_TRUE(fixture.view.contains("device <type>"));
     TEST_ASSERT_TRUE(fixture.view.contains("scan [1-4]"));
-    TEST_ASSERT_TRUE(fixture.view.contains("on | off | toggle"));
+    TEST_ASSERT_TRUE(fixture.view.contains("on | off | toggle [group]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("dim <0-255 | 0-100%> [group]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("color rgb|hsv <v v v> [group]"));
+    TEST_ASSERT_TRUE(fixture.view.contains("events"));
+}
+
+void test_device_accepts_all_new_endpoint_names() {
+    ZigbeeControllerFixture fixture;
+
+    struct {
+        const char* name;
+        ZigbeeEndpointEnum expected;
+    } cases[] = {
+        {"light", ZigbeeEndpointEnum::Light},
+        {"dimlight", ZigbeeEndpointEnum::DimmableLight},
+        {"colorlight", ZigbeeEndpointEnum::ColorLight},
+        {"switch", ZigbeeEndpointEnum::Switch},
+        {"tempsensor", ZigbeeEndpointEnum::TempSensor},
+        {"occupancy", ZigbeeEndpointEnum::OccupancySensor},
+        {"fan", ZigbeeEndpointEnum::Fan},
+        {"outlet", ZigbeeEndpointEnum::Outlet},
+        {"rangeextender", ZigbeeEndpointEnum::RangeExtender},
+        {"none", ZigbeeEndpointEnum::None},
+    };
+
+    for (const auto& c : cases) {
+        fixture.controller.handleCommand(TerminalCommand("device", c.name));
+    }
+
+    // All names must have been forwarded in order
+    TEST_ASSERT_EQUAL_UINT32(10, fixture.service.setEndpointCalls);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(cases[i].expected),
+                              static_cast<int>(fixture.service.endpointsSet[i]));
+    }
+}
+
+void test_on_with_group_token_forwards_group_address() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("on", "0x1234"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendOnCalls);
+    TEST_ASSERT_EQUAL_UINT16(0x1234, fixture.service.onGroups[0]);
+    TEST_ASSERT_TRUE(fixture.view.contains("Group: 0x1234"));
+}
+
+void test_toggle_without_group_defaults_to_zero() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("toggle"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.toggleCalls);
+    TEST_ASSERT_EQUAL_UINT16(0, fixture.service.toggleGroups[0]);
+}
+
+void test_dim_percent_suffix_scales_to_level() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("dim", "50%"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendLevelCalls);
+    TEST_ASSERT_EQUAL_UINT8(128, fixture.service.levelsSent[0]);
+    TEST_ASSERT_TRUE(fixture.view.contains("level 128"));
+}
+
+void test_dim_raw_value_passes_through() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("dim", "200"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendLevelCalls);
+    TEST_ASSERT_EQUAL_UINT8(200, fixture.service.levelsSent[0]);
+}
+
+void test_dim_invalid_values_are_rejected_without_sending() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("dim", "300"));
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.sendLevelCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid level."));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("dim", "101%"));
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.sendLevelCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid percent."));
+}
+
+void test_dim_with_group_forwards_both() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("dim", "128", "0xABCD"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendLevelCalls);
+    TEST_ASSERT_EQUAL_UINT8(128, fixture.service.levelsSent[0]);
+    TEST_ASSERT_EQUAL_UINT16(0xABCD, fixture.service.levelGroups[0]);
+}
+
+void test_color_rgb_forwards_components() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("color", "rgb", "10 20 30"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendColorCalls);
+    TEST_ASSERT_EQUAL_UINT8(10, fixture.service.colorReds[0]);
+    TEST_ASSERT_EQUAL_UINT8(20, fixture.service.colorGreens[0]);
+    TEST_ASSERT_EQUAL_UINT8(30, fixture.service.colorBlues[0]);
+}
+
+void test_color_hsv_converts_to_rgb() {
+    ZigbeeControllerFixture fixture;
+
+    // Pure red: hue 0, full saturation and value
+    fixture.controller.handleCommand(TerminalCommand("color", "hsv", "0 255 255"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendColorCalls);
+    TEST_ASSERT_EQUAL_UINT8(255, fixture.service.colorReds[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, fixture.service.colorGreens[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, fixture.service.colorBlues[0]);
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("color", "hsv", "120 255 255"));
+    TEST_ASSERT_EQUAL_UINT8(0, fixture.service.colorReds[1]);
+    TEST_ASSERT_EQUAL_UINT8(255, fixture.service.colorGreens[1]);
+    TEST_ASSERT_EQUAL_UINT8(0, fixture.service.colorBlues[1]);
+}
+
+void test_color_with_group_and_invalid_inputs() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("color", "rgb", "1 2 3 0xBEEF"));
+    TEST_ASSERT_EQUAL_UINT16(0xBEEF, fixture.service.colorGroups[0]);
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("color", "rgb", "999 0 0"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendColorCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid RGB."));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("color", "hsv", "361 0 0"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.sendColorCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Invalid HSV."));
+}
+
+void test_color_unknown_format_shows_usage() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("color", "foo"));
+
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.sendColorCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Usage: color rgb <r> <g> <b> [group] | color hsv <h> <s> <v> [group]"));
+}
+
+void test_settemp_forwards_celsius_reading() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("settemp", "23.5"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.setTempCalls);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, 23.5, fixture.service.tempValues[0]);
+    TEST_ASSERT_TRUE(fixture.view.contains("Temperature reading set to 23.5 C."));
+}
+
+void test_settemp_rejects_non_numeric_without_calling_service() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("settemp", "abc"));
+
+    TEST_ASSERT_EQUAL_UINT32(0, fixture.service.setTempCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Usage: settemp"));
+}
+
+void test_sethum_and_setocc_forward_state() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("sethum", "45.5"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.setHumCalls);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, 45.5, fixture.service.humValues[0]);
+
+    fixture.controller.handleCommand(TerminalCommand("setocc", "1"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.setOccCalls);
+    TEST_ASSERT_TRUE(fixture.service.occStates[0]);
+    TEST_ASSERT_TRUE(fixture.view.contains("Occupancy set to occupied."));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("setocc", "7"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.setOccCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Usage: setocc <0|1>"));
+}
+
+void test_report_forwards_to_service_and_reports_failure() {
+    ZigbeeControllerFixture fixture;
+
+    fixture.controller.handleCommand(TerminalCommand("report"));
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.reportCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("Sensor readings reported."));
+
+    fixture.consumeBanner();
+    fixture.service.sensorResult = false;
+    fixture.controller.handleCommand(TerminalCommand("report"));
+    TEST_ASSERT_TRUE(fixture.view.contains("Failed. Requires running tempsensor or occupancy endpoint."));
+}
+
+void test_events_drains_log_once() {
+    ZigbeeControllerFixture fixture;
+    fixture.service.eventLog = {"light: state=ON", "fan: mode=HIGH"};
+
+    fixture.controller.handleCommand(TerminalCommand("events"));
+
+    TEST_ASSERT_EQUAL_UINT32(1, fixture.service.takeEventsCalls);
+    TEST_ASSERT_TRUE(fixture.view.contains("2 event(s):"));
+    TEST_ASSERT_TRUE(fixture.view.contains("light: state=ON"));
+    TEST_ASSERT_TRUE(fixture.view.contains("fan: mode=HIGH"));
+
+    fixture.consumeBanner();
+    fixture.controller.handleCommand(TerminalCommand("events"));
+    TEST_ASSERT_TRUE(fixture.view.contains("No Zigbee events."));
 }
 
 }  // namespace zigbee_controller_tests
@@ -450,4 +666,20 @@ void runZigbeeControllerTests() {
     RUN_TEST(test_scan_without_duration_defaults_to_2_seconds);
     RUN_TEST(test_scan_with_invalid_duration_shows_usage_without_starting);
     RUN_TEST(test_help_mentions_new_endpoint_scan_and_switch_commands);
+    RUN_TEST(test_device_accepts_all_new_endpoint_names);
+    RUN_TEST(test_on_with_group_token_forwards_group_address);
+    RUN_TEST(test_toggle_without_group_defaults_to_zero);
+    RUN_TEST(test_dim_percent_suffix_scales_to_level);
+    RUN_TEST(test_dim_raw_value_passes_through);
+    RUN_TEST(test_dim_invalid_values_are_rejected_without_sending);
+    RUN_TEST(test_dim_with_group_forwards_both);
+    RUN_TEST(test_color_rgb_forwards_components);
+    RUN_TEST(test_color_hsv_converts_to_rgb);
+    RUN_TEST(test_color_with_group_and_invalid_inputs);
+    RUN_TEST(test_color_unknown_format_shows_usage);
+    RUN_TEST(test_settemp_forwards_celsius_reading);
+    RUN_TEST(test_settemp_rejects_non_numeric_without_calling_service);
+    RUN_TEST(test_sethum_and_setocc_forward_state);
+    RUN_TEST(test_report_forwards_to_service_and_reports_failure);
+    RUN_TEST(test_events_drains_log_once);
 }

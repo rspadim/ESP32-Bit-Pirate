@@ -3,12 +3,12 @@
 #include "Interfaces/IZigbeeService.h"
 
 #if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
+#include <deque>
 #include <memory>
 
 // Endpoint classes from the Arduino Zigbee core; only forward-declared here,
 // full definitions stay in ZigbeeService.cpp
-class ZigbeeLight;
-class ZigbeeSwitch;
+class ZigbeeEP;
 #endif
 
 class ZigbeeService : public IZigbeeService {
@@ -21,14 +21,28 @@ public:
     ZigbeeService& operator=(const ZigbeeService&) = delete;
     ~ZigbeeService() override;
 
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
+    // Records a network event into the bounded event log. Public so the
+    // file-local callback trampolines in ZigbeeService.cpp can reach it;
+    // not part of IZigbeeService.
+    void pushEvent_(const std::string& text);
+#endif
+
     bool setChannel(uint8_t channel) override;
     bool setEndpoint(ZigbeeEndpointEnum endpoint) override;
     ZigbeeEndpointEnum getEndpoint() const override;
     bool start(ZigbeeRoleEnum role, uint8_t channel) override;
     void stop() override;
     bool permitJoining(uint8_t seconds) override;
-    bool sendOn(bool state) override;
-    bool sendToggle() override;
+    bool sendOn(bool state, uint16_t group) override;
+    bool sendToggle(uint16_t group) override;
+    bool sendLevel(uint8_t level, uint16_t group) override;
+    bool sendColorRgb(uint8_t red, uint8_t green, uint8_t blue, uint16_t group) override;
+    bool setSensorTemperature(float celsius) override;
+    bool setSensorHumidity(float percent) override;
+    bool setOccupancyState(bool occupied) override;
+    bool reportSensorValues() override;
+    std::vector<std::string> takeEvents() override;
     std::vector<std::string> getBoundDeviceList() override;
     bool startScan(uint8_t duration) override;
     int16_t getScanStatus() override;
@@ -40,6 +54,9 @@ public:
 private:
 #if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     bool ensureStarted_();
+    // Creates the endpoint object for the selected device type and registers
+    // the event callbacks; returns nullptr for unsupported combinations
+    ZigbeeEP* makeEndpoint_();
 #endif
 
     bool started_ = false;
@@ -51,10 +68,12 @@ private:
     // Endpoint the running stack was actually started with (endpoint_ may
     // hold a pending change until the next start applies it)
     ZigbeeEndpointEnum activeEndpoint_ = ZigbeeEndpointEnum::None;
-    // HA endpoint objects exposed on EP 1; owned here, registered in the
-    // Zigbee core before begin()
-    std::unique_ptr<ZigbeeLight> light_;
-    std::unique_ptr<ZigbeeSwitch> switch_;
+    // Active HA endpoint object exposed on EP 1 (any supported device type);
+    // owned here, registered in the Zigbee core before begin()
+    std::unique_ptr<ZigbeeEP> endpointObj_;
+    // Events received from the network (hub commands, bound light reports),
+    // capped to keep memory bounded
+    std::deque<std::string> events_;
     // Active scan state (results live inside the Zigbee core until taken)
     bool scanning_ = false;
 #endif

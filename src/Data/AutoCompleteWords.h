@@ -60,6 +60,14 @@ static const char* const autoCompleteWords[] = {
     // --- RF24 ---
     "setchannel",
 
+    // --- ZIGBEE ---
+    "start","stop","permit","channel","device","on","off","toggle","dim",
+    "color","rgb","hsv","settemp","sethum","setocc","report","events",
+    "devices",
+    "device light","device dimlight","device colorlight","device switch",
+    "device tempsensor","device occupancy","device fan","device outlet",
+    "device rangeextender","device none",
+
     // --- LORA ---
     "rssi", "cad", "activity", "airtime", "toa", "setfreq",
     "meshtastic", "mesh",

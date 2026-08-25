@@ -10,8 +10,15 @@
 // Optional device endpoint the tool exposes on the network
 enum class ZigbeeEndpointEnum {
     None,
-    Light,   // On/Off Light: hubs can control this tool
-    Switch,  // On/Off Switch: this tool controls paired lights
+    Light,           // On/Off Light: hubs can control this tool
+    DimmableLight,   // On/Off + Level Control light
+    ColorLight,      // On/Off + Level + Color Control light
+    Switch,          // Color Dimmer Switch: this tool controls paired lights
+    TempSensor,      // Temperature (+humidity) sensor with injectable readings
+    OccupancySensor, // Occupancy sensor with injectable state
+    Fan,             // Fan Control: hubs set the fan mode
+    Outlet,          // On/Off Power Outlet
+    RangeExtender,   // Range Extender identity for router role
 };
 
 struct ZigbeeNetworkStatus {
@@ -52,9 +59,26 @@ public:
     // Opens the network for new devices to join (coordinator/router)
     virtual bool permitJoining(uint8_t seconds) = 0;
 
-    // Sends On/Off commands to bound lights (Switch endpoint only)
-    virtual bool sendOn(bool state) = 0;
-    virtual bool sendToggle() = 0;
+    // Sends On/Off commands to bound lights (Switch endpoint only).
+    // group != 0 targets a Zigbee group instead of the bound devices.
+    virtual bool sendOn(bool state, uint16_t group = 0) = 0;
+    virtual bool sendToggle(uint16_t group = 0) = 0;
+
+    // Sends Level Control (brightness 0-255) to bound lights or a group
+    virtual bool sendLevel(uint8_t level, uint16_t group = 0) = 0;
+
+    // Sends color as RGB (converted to XY by the stack) to bound lights or a group
+    virtual bool sendColorRgb(uint8_t red, uint8_t green, uint8_t blue, uint16_t group = 0) = 0;
+
+    // Sensor endpoints: inject fake readings before reporting them
+    virtual bool setSensorTemperature(float celsius) = 0;
+    virtual bool setSensorHumidity(float percent) = 0;
+    virtual bool setOccupancyState(bool occupied) = 0;
+    virtual bool reportSensorValues() = 0;
+
+    // Human-readable events received from the network since the last call
+    // (hub commands on emulated endpoints, reports from bound lights)
+    virtual std::vector<std::string> takeEvents() = 0;
 
     // Short addresses of devices bound to the current endpoint
     virtual std::vector<std::string> getBoundDeviceList() = 0;

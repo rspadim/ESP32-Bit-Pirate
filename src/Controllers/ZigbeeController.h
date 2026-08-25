@@ -39,6 +39,10 @@ private:
     void handlePermit(const TerminalCommand& cmd);
     void handleDevice(const TerminalCommand& cmd);
     void handleOnOff(const TerminalCommand& cmd);
+    void handleDim(const TerminalCommand& cmd);
+    void handleColor(const TerminalCommand& cmd);
+    void handleSensor(const TerminalCommand& cmd);
+    void handleEvents();
     void handleDevices();
     void handleScan(const TerminalCommand& cmd);
     void handleReset();
@@ -46,6 +50,8 @@ private:
     void handleHelp();
 
     bool parseRole(const std::string& raw, ZigbeeRoleEnum& out) const;
+    // Parses an optional group address token ("0x1A2B", decimal, or empty = 0)
+    uint16_t parseGroupToken(const std::string& raw) const;
     std::string endpointToString(ZigbeeEndpointEnum endpoint) const;
     void printStatusLine();
 
