@@ -56,6 +56,8 @@
 #include "../src/Controllers/UtilityController.cpp"
 
 // Test suites.
+#include "Services/test_SerialZigbeeService.cpp"
+#include "Bridge/test_ZigbeeBridgeCore.cpp"
 #include "Transformers/test_ArgTransformer.cpp"
 #include "Transformers/test_TerminalCommandTransformer.cpp"
 #include "Transformers/test_InstructionTransformer.cpp"
@@ -170,6 +172,8 @@ int main(int, char**) {
     runInfraredControllerTests();
     runFmControllerTests();
     runZigbeeControllerTests();
+    runSerialZigbeeServiceTests();
+    runZigbeeBridgeCoreTests();
     runCellControllerTests();
     runBluetoothControllerTests();
     runWifiControllerTests();

@@ -1,4 +1,4 @@
-#include "DependencyProvider.h"
+﻿#include "DependencyProvider.h"
 
 DependencyProvider::DependencyProvider(ITerminalView &terminalView, IDeviceView &deviceView,
                                        IInput &terminalInput, IInput &deviceInput,
@@ -45,7 +45,11 @@ DependencyProvider::DependencyProvider(ITerminalView &terminalView, IDeviceView 
       fmService(),
       loRaService(),
       meshtasticService(),
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
       zigbeeService(),
+#else
+      zigbeeTransport(),
+#endif
 
       // Transformers
       commandTransformer(),
@@ -174,7 +178,7 @@ CellService &DependencyProvider::getCellService() { return cellService; }
 FmService &DependencyProvider::getFmService() { return fmService; }
 LoRaService &DependencyProvider::getLoRaService() { return loRaService; }
 MeshtasticService &DependencyProvider::getMeshtasticService() { return meshtasticService; }
-ZigbeeService &DependencyProvider::getZigbeeService() { return zigbeeService; }
+IZigbeeService &DependencyProvider::getZigbeeService() { return zigbeeService; }
 
 // Controllers
 UartController &DependencyProvider::getUartController() { return uartController; }

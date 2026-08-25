@@ -48,7 +48,15 @@ and injecting shared instances of core components
 #include "Services/FmService.h"
 #include "Services/LoRaService.h"
 #include "Services/MeshtasticService.h"
+// Zigbee backend selection: native radio where the chip has one and the
+// image links the stack; otherwise the UART bridge module drives it
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
 #include "Services/ZigbeeService.h"
+#else
+#include "Interfaces/IZigbeeService.h"
+#include "Adapters/ZigbeeUartTransport.h"
+#include "Services/SerialZigbeeService.h"
+#endif
 #include "Controllers/UartController.h"
 #include "Controllers/I2cController.h"
 #include "Controllers/OneWireController.h"
@@ -169,7 +177,7 @@ public:
     FmService &getFmService();
     LoRaService &getLoRaService();
     MeshtasticService &getMeshtasticService();
-    ZigbeeService &getZigbeeService();
+    IZigbeeService &getZigbeeService();
 
     // Controllers
     UartController &getUartController();
@@ -301,7 +309,13 @@ private:
     FmService fmService;
     LoRaService loRaService;
     MeshtasticService meshtasticService;
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
     ZigbeeService zigbeeService;
+#else
+    // Declared before zigbeeService: the service holds a reference to it
+    ZigbeeUartTransport zigbeeTransport;
+    SerialZigbeeService zigbeeService{zigbeeTransport};
+#endif
 
     // Controllers
     UartController uartController;

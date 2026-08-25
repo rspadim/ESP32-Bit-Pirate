@@ -259,3 +259,15 @@ Notes:
 > ⚠️ **Coexistence note**: On the ESP32-C6, Wi-Fi and Zigbee share the same radio via time division. Running Wi-Fi attacks (deauth, beacon spam) will bring down your Zigbee network — use one mode at a time.
 
 > 💡 Recon tip: `scan` shows whether nearby networks have joining open (`JOIN yes`). A hub that left pairing enabled lets this tool join as router/end device and interact with that network's devices.
+
+### Zigbee via external bridge module
+
+Boards without an 802.15.4 radio (**ESP32-S3** and friends) can use the exact same ZIGBEE mode through a dedicated **co-processor board** running the `c6-zigbee-uart-bridge` firmware (any ESP32-C6/H2 dev board works):
+
+1. Flash the `c6-zigbee-uart-bridge` environment onto the co-processor board
+2. Wire it to the tool's expander UART (flat cable, pins cross over):
+   - Host **RX pin 1** ↔ Bridge **TX pin 1**
+   - Host **TX pin 2** ↔ Bridge **RX pin 2**
+3. Open ZIGBEE mode and use the same commands — `status` shows `supported=true` once the module answers
+
+The backend is chosen automatically at build time: native radio inside the C6 `ZIGBEE_MODE_*` environments, UART bridge everywhere else. The bridge firmware exposes coordinator/router roles; the End Device role remains exclusive to the `c6-devkit-ed` image.
